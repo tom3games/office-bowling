@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import RAPIER from '../vendor/rapier.mjs?v=1'
-import { initPhysics, createGame, TUNE, comboMult } from './core.js?v=1'
+import { initPhysics, createGame, TUNE, comboMult } from './core.js?v=2'
 import { createView } from './view.js?v=1'
 import { t, lang, setLang, apply as applyLang, onLang, fmtYen } from './i18n.js?v=1'
 

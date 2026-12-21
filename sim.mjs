@@ -13,6 +13,8 @@ const BOTS = {
   steer: { power: 1, dx: 0, steer: true, delay: 0 },
   human: { power: 0.95, dx: 0.04, steer: true, delay: 0.5, jumpDuck: true, eject: true, miss: 0.25 },
   expert: { power: 1, dx: 0, steer: true, delay: 0.15, jumpDuck: true, eject: true, miss: 0 },
+  hop: { power: 1, dx: 0, hop: true },
+  tap: { power: 1, dx: 0, eject: true },
 };
 
 function aheadTarget(g) {
@@ -49,7 +51,7 @@ export function runBot(name, seedOpt = {}) {
     if (b.steer && g.phase === 'run') {
       const tg = aheadTarget(g); const f = g.focus();
       let want = 0;
-      if (tg) { const v = g.chair.body.linvel(); const head = Math.atan2(v.x, v.z); const to = Math.atan2(tg.x - f.x, tg.z - f.z); want = Math.max(-1, Math.min(1, -(to - head) * 3)); }
+      if (tg) { const v = g.chair.body.linvel(); const head = Math.atan2(v.x, v.z); const to = Math.atan2(tg.x - f.x, tg.z - f.z); want = Math.max(-1, Math.min(1, (to - head) * 3)); }
       if (b.miss && rand() < 0.02) want = (rand() - 0.5) * 2;
       queue.push([g.t + (b.delay || 0), () => g.steer(want)]);
     }
@@ -57,6 +59,7 @@ export function runBot(name, seedOpt = {}) {
       if (hazardAhead(g, 'crate', 3.2)) queue.push([g.t + (b.delay || 0) * 0.5, () => g.jump()]);
       if (hazardAhead(g, 'beam', 3.0)) queue.push([g.t + (b.delay || 0) * 0.5, () => g.duck()]);
     }
+    if (b.hop && g.phase === 'run' && steps % 45 === 0) g.jump()
     if (b.eject && g.phase === 'run' && g.chairSpeed() < 2.5 && g.chairSpeed() > 0.5) g.eject();
     for (let k = queue.length - 1; k >= 0; k--) if (queue[k][0] <= g.t) { queue[k][1](); queue.splice(k, 1); }
     g.step(); steps++;

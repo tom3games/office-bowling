@@ -13,13 +13,16 @@ export const TUNE = {
   jumpV: 3.6, duckSec: 1.1,
   ejectFwd: 8, ejectUp: 3, ejectWindow: 1.2, lowSpeed: 3,
   topple: 0.9,           // 立っている人がこの速さ(m/s)で押されたら倒れ始める
-  comboGap: 1.5, strikeSec: 2.0,
+  comboGap: 2.0, strikeSec: 2.0,  // 2026-12-21 1.5→2.0（本人「頑張っても伸びない」。ストライクの後0.05秒差で連鎖が切れていた）
+  aimLean: 0.18, aimWin: 0.8, aimBoost: 5,   // 体を傾けて狙って当てた社員は大きく加速
+  airDecel: 1.6,                             // 空中も減速（跳び続けると伸びる抜け道をふさぐ）
+  chainGen: 5, chainK: 0.55,                 // 倒れた人が次を押す連鎖の代と強さ
   glassCrack: 2500, glassBreak: 9000,
   baseMass: 260,        // 椅子の土台（重いほど人を倒しても止まらない。ゲーム用の重さ）
 };
 export const VALUES = { staff: 100000, bucho: 500000, shacho: 3000000, strike: 1000000, perMeter: 10000 };
 export const COMBO = [[50, 10], [20, 5], [10, 3], [5, 2], [3, 1.5], [0, 1]];
-export const comboMult = n => COMBO.find(c => n >= c[0])[1];
+export const comboMult = n => n >= 60 ? 10 + Math.floor((n - 50) / 10) : COMBO.find(c => n >= c[0])[1];
 
 // 当たりの組（上16bit 自分 / 下16bit 当たる相手）
 const G = { WORLD: 1, CHAIR: 2, HERO: 4, PROXY: 8, RAG: 16, PROP: 32, GLASS: 64 };
@@ -341,7 +344,9 @@ export function createGame(opt = {}) {
     addScore('staff', ROLE_VALUE[e.role] * mult, e, e.role);
     g.ev({ t: 'fall', e, combo: g.combo.n, mult, pos: vec(e.parts[1].p) });
     // 椅子が直接倒した人は加速
-    if (e.hitBy === 'chair' && g.t - e.hitT < 0.8 && !g.ejected) boostChair();
+    if (e.hitBy === 'chair' && g.t - e.hitT < 0.8 && !g.ejected) { if (g.t - (g.leanT ?? -99) < TUNE.aimWin) kick(TUNE.aimBoost, 'aim'); else boostChair(); }
+    if (!g.ejected && e.role === 'bucho') kick(5, 'bucho');
+    if (!g.ejected && e.role === 'shacho') kick(TUNE.vTop, 'shacho');
     if (e.group) {
       const gr = g.groups.get(e.group);
       if (gr && !gr.done) {
@@ -349,7 +354,7 @@ export function createGame(opt = {}) {
         gr.fallen++;
         if (gr.fallen >= gr.n) {
           gr.done = true;
-          if (g.t - gr.firstT <= TUNE.strikeSec) { g.stats.strikes++; addScore('strike', VALUES.strike, e, 'strike'); g.ev({ t: 'strike', pos: vec(e.parts[1].p) }); }
+          if (g.t - gr.firstT <= TUNE.strikeSec) { g.stats.strikes++; addScore('strike', VALUES.strike, e, 'strike'); g.ev({ t: 'strike', pos: vec(e.parts[1].p) }); if (!g.ejected) kick(4, 'strike'); }
         }
       }
     }
@@ -366,11 +371,25 @@ export function createGame(opt = {}) {
     g.boostLog.push([g.t, nh - h]);
     g.ev({ t: 'boost', add: nh - h });
   }
+  // 狙って得た加速（1秒あたりの上限とは別。速さの上限 vTop は守る）
+  function kick(add, why) {
+    if (g.phase !== 'run') return;
+    const v = chairBody.linvel(); const h = Math.hypot(v.x, v.z);
+    if (h < 0.5) return;
+    const nh = Math.min(TUNE.vTop, h + add);
+    if (nh <= h) return;
+    chairBody.setLinvel({ x: v.x * nh / h, y: v.y, z: v.z * nh / h }, true);
+    g.stats.kicks = (g.stats.kicks || 0) + 1;
+    g.ev({ t: 'boost', add: nh - h, why });
+  }
   function propBroken(e) {
     e.broken = true; g.stats.broken++;
     const def = PROPS[e.kind];
+    // 5万円以上の物を壊している間は連鎖が切れない
+    if (def.v >= 50000 && g.t - g.combo.lastT <= TUNE.comboGap) g.combo.lastT = g.t;
     addScore(def.cat, def.v, e, e.kind);
     g.ev({ t: 'break', e, pos: entPos(e) });
+    if (e.kind === 'copier' && !g.ejected) kick(8, 'copier');
   }
   function breakGlass(e, force) {
     if (e.broken) return;
@@ -478,7 +497,14 @@ export function createGame(opt = {}) {
     // 主人公の体重移動と操作
     if (!g.ejected && g.phase === 'run') {
       g.lean += Math.max(-TUNE.leanRate * dt, Math.min(TUNE.leanRate * dt, g.leanTarget - g.lean));
+      if (Math.abs(g.lean) > TUNE.aimLean) g.leanT = g.t;
       const v = chairBody.linvel(); const h = Math.hypot(v.x, v.z);
+      if (!grounded() && h > 0.3) {
+        const dist = Math.max(0, chairBody.translation().z);
+        const dec = Math.min(TUNE.decelCap, TUNE.decel + TUNE.decelPer100 * Math.floor(dist / 100)) * TUNE.airDecel;
+        const nh = Math.max(0, h - dec * dt);
+        chairBody.setLinvel({ x: v.x * nh / h, y: v.y, z: v.z * nh / h }, true);
+      }
       if (grounded() && h > 0.3) {
         // 自然な減速（転がり抵抗）。衝突での減速は物理に任せる
         const dist = Math.max(0, chairBody.translation().z);
@@ -541,9 +567,9 @@ export function createGame(opt = {}) {
           if (o.kind === 'chair') p.hitY = 0.75;
           // 倒れてくる人・飛んでくる物に当たったら、その勢いで押される（ボウリングのピンの連鎖）
           // 連鎖は3代まで（倒した人→その人が倒した人→…）。ゆっくり止まった椅子で人の山が全部倒れないように
-          if (o.kind !== 'chair' && ob && p.body && (o.gen ?? 0) < 3) {
+          if (o.kind !== 'chair' && ob && p.body && (o.gen ?? 0) < TUNE.chainGen) {
             const ov = ob.linvel(), sp = Math.hypot(ov.x, ov.z);
-            if (sp > 3.0) { chainPush.push([p, ov.x * 0.4, ov.z * 0.4]); p.gen = (o.gen ?? 0) + 1; }
+            if (sp > 3.0) { chainPush.push([p, ov.x * TUNE.chainK, ov.z * TUNE.chainK]); p.gen = (o.gen ?? 0) + 1; }
           }
         }
       }
@@ -566,7 +592,7 @@ export function createGame(opt = {}) {
         if (f > TUNE.glassBreak || (e.cracked && f > TUNE.glassBreak * 0.5)) {
           breakGlass(e, f);
           // ガラスは割れて抜ける: 椅子の速さはぶつかる前の 85% に戻す（物理の止まりと二重にしない）
-          if (other && other.kind === 'chair') chairBody.setLinvel({ x: _pre.x * 0.85, y: _pre.y, z: _pre.z * 0.85 }, true);
+          if (other && other.kind === 'chair') chairBody.setLinvel({ x: _pre.x * 0.95, y: _pre.y, z: _pre.z * 0.95 }, true);
         } else if (f > TUNE.glassCrack && e.cracked < 2) { e.cracked++; g.ev({ t: 'crack', e, f }); }
       }
     });
@@ -626,7 +652,9 @@ export function createGame(opt = {}) {
   function toSettle(reason) { g.phase = 'settle'; g.settleT = g.t; g.endReason = reason; g.ev({ t: 'settle', reason }); }
   function finish() {
     const d = Math.max(0, Math.floor(g.stats.dist));
-    addScore('dist', d * VALUES.perMeter, null, 'dist');
+    // 距離の点は先へ行くほど1mが高い（0〜100m 1万円、100〜200m 2万円、200m〜は100mごとに+1万円）
+    let ds = 0; for (let m = 0; m < d; m += 100) ds += Math.min(100, d - m) * VALUES.perMeter * (1 + Math.floor(m / 100));
+    addScore('dist', ds, null, 'dist');
     g.frozen = true; g.phase = 'done';
     g.ev({ t: 'done' });
   }
