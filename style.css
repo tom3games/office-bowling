@@ -146,3 +146,11 @@ button,canvas{touch-action:manipulation}
 .rbtns .x svg{width:22px;height:22px}
 #play:has(#result:not([hidden])) .hud,#play:has(#result:not([hidden])) .combo,#play:has(#result:not([hidden])) .speedfx{display:none}
 @media (max-height:680px){.sheet{padding:8px 14px 8px}.rows{font-size:12px;line-height:1.35}.vrow{min-height:52px}.stamp{font-size:19px}.sheet h2{font-size:17px;margin:2px 0 4px}}
+/* 背の低い画面（375x553 など）: 結果の下に広告が入る分だけ報告書を詰める */
+@media (max-height:600px){
+  .sheet{padding:6px 12px 6px}.shead{font-size:9.5px}.sheet h2{font-size:15px;margin:1px 0 3px;padding-bottom:2px}
+  .rows{font-size:11px;line-height:1.22}.rtotal{margin-top:2px;padding-top:2px}.rtotal span{font-size:11px}.rtotal b{font-size:22px}
+  .vrow{min-height:0;margin:2px 0 0}.vl{font-size:11px}.stamp,.stamp[data-lv="6"],.stamp[data-lv="7"]{font-size:15px;padding:3px 8px 2px;border-width:2.5px}
+  .stats{font-size:10.5px;line-height:1.22;gap:0 12px}.rbest{margin:2px 0 0;font-size:10.5px}
+  .rcard{gap:6px}.rbtns .big,.rbtns .x{min-height:42px;padding-top:6px;padding-bottom:6px}
+}
