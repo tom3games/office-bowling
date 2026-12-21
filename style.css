@@ -144,5 +144,5 @@ button,canvas{touch-action:manipulation}
 .rbtns .big{flex:1;min-height:50px;padding:10px 18px}
 .rbtns .x{min-height:50px;background:var(--ink);color:#fff;box-shadow:0 3px 0 #000}
 .rbtns .x svg{width:22px;height:22px}
-#play:has(#result:not([hidden])) .hud,#play:has(#result:not([hidden])) .combo{display:none}
+#play:has(#result:not([hidden])) .hud,#play:has(#result:not([hidden])) .combo,#play:has(#result:not([hidden])) .speedfx{display:none}
 @media (max-height:680px){.sheet{padding:8px 14px 8px}.rows{font-size:12px;line-height:1.35}.vrow{min-height:52px}.stamp{font-size:19px}.sheet h2{font-size:17px;margin:2px 0 4px}}
