@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script id="ghMove">if(location.hostname==='tom3games.github.io'){location.replace('https://tom3games.com/play/office-bowling/'+location.search+location.hash)}</script>
+<link rel="canonical" href="https://tom3games.com/play/office-bowling/">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>OFFICE BOWLING｜おっさん人間ボウリング</title>
+<meta name="description" content="キャスター付きの事務椅子に乗ったおっさんを引っ張って発射。オフィスの社員をボウリングのピンのようになぎ倒し、机もPCもガラスも壊して、会社の損害額を競う3D物理ゲーム。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="OFFICE BOWLING｜おっさん人間ボウリング">
+<meta property="og:description" content="事務椅子ごとオフィスに突っ込んで、社員と備品をなぎ倒す。点数は会社の損害額。最後は椅子から飛び出して一撃。">
+<meta property="og:image" content="https://tom3games.com/play/office-bowling/og.png">
+<meta property="og:url" content="https://tom3games.com/play/office-bowling/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1d2430">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="loading"><svg viewBox="0 0 120 70" aria-hidden="true"><path d="M0 64h120" stroke="#3b4556" stroke-width="2"/><g class="ld"><rect x="44" y="14" width="30" height="24" rx="5" fill="#d7dbe0"/><rect x="40" y="36" width="40" height="7" rx="3" fill="#2b3038"/><rect x="58" y="43" width="4" height="12" fill="#9aa1aa"/><path d="M42 58h36" stroke="#9aa1aa" stroke-width="3" stroke-linecap="round"/><circle class="w" cx="43" cy="61" r="3" fill="#15181d"/><circle class="w" cx="60" cy="61" r="3" fill="#15181d"/><circle class="w" cx="77" cy="61" r="3" fill="#15181d"/></g><g class="sp"><path d="M14 40h14M8 48h18M16 56h10" stroke="#5b6678" stroke-width="2" stroke-linecap="round"/></g></svg><p data-i="loading">朝礼が終わるまで待機中</p><div id="loadBar"><i></i></div></div>
+
+<section id="title" class="view" hidden>
+  <button id="btnLang" class="lang" aria-haspopup="menu" aria-expanded="false" data-ia="lang"><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18" fill="none"/></svg><span id="langName">JA</span></button>
+  <div id="langMenu" role="menu" hidden><button role="menuitemradio" data-l="ja">日本語</button><button role="menuitemradio" data-l="en">English</button><button role="menuitemradio" data-l="ko">한국어</button></div>
+  <button id="btnSnd" class="icon-btn snd" data-ia="sound"><svg viewBox="0 0 24 24" class="ic"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path id="sndWave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none"/><path id="sndX" d="M16 9l5 6M21 9l-5 6" fill="none" hidden/></svg></button>
+  <div class="t-head">
+    <p class="kicker" data-i="kicker">おっさん人間ボウリング</p>
+    <h1 class="logo" aria-label="OFFICE BOWLING"><span class="l1">OFFICE</span><span class="l2">BOWLING</span></h1>
+    <p class="tagline" data-i="tagline"></p>
+  </div>
+  <div class="t-foot">
+    <p id="bestRow" class="bestrow" hidden><span data-i="best"></span><b id="bestV"></b></p>
+    <div class="t-row">
+      <button id="btnStart" class="btn primary big"><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2" fill="none"/><path d="M9 8h6M9 12h6" fill="none"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/></svg><span data-i="start">出社する</span></button>
+      <button id="btnHow" class="btn round" data-ia="how"><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M9 9.2a3 3 0 1 1 4.2 2.8c-.8.4-1.2 1-1.2 1.9v.6" fill="none"/><circle cx="12" cy="18" r=".6" fill="currentColor"/></svg></button>
+    </div>
+  </div>
+</section>
+
+<section id="how" class="view" hidden>
+  <div class="hwrap">
+    <div class="hcard">
+      <p class="memo-h" data-i="memo">業務連絡</p>
+      <div id="hPages">
+        <ol class="hp" data-p="0">
+          <li><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="10" r="5" class="fg"/><path d="M24 16v22M17 31l7 7 7-7" class="ln"/></svg><span data-i="h1a"></span></li>
+          <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 42L24 8M24 42L10 10M24 42L38 10" class="ln thin"/><path d="M24 42L34 12" class="ln"/><circle cx="24" cy="42" r="3" class="fg"/></svg><span data-i="h1b"></span></li>
+        </ol>
+        <ol class="hp" data-p="1" hidden>
+          <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 24h36M12 18l-6 6 6 6M36 18l6 6-6 6" class="ln"/><circle cx="24" cy="24" r="4" class="fg"/></svg><span data-i="h2a"></span></li>
+          <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 28V6M8 12l6-6 6 6M34 20v22M28 36l6 6 6-6" class="ln"/></svg><span data-i="h2b"></span></li>
+        </ol>
+        <ol class="hp" data-p="2" hidden>
+          <li><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="20" cy="30" r="5" class="fg"/><circle cx="20" cy="30" r="11" class="ln thin"/><path d="M28 20l12-12M32 8h8v8" class="ln"/></svg><span data-i="h3a"></span></li>
+          <li><svg viewBox="0 0 48 48" aria-hidden="true"><g class="fg"><circle cx="24" cy="10" r="3"/><circle cx="18" cy="20" r="3"/><circle cx="30" cy="20" r="3"/><circle cx="12" cy="30" r="3"/><circle cx="24" cy="30" r="3"/><circle cx="36" cy="30" r="3"/><circle cx="6" cy="40" r="3"/><circle cx="18" cy="40" r="3"/><circle cx="30" cy="40" r="3"/><circle cx="42" cy="40" r="3"/></g></svg><span data-i="h3b"></span></li>
+        </ol>
+      </div>
+      <p class="cred" data-i="cred"></p>
+    </div>
+    <div class="hnav"><span id="hPg">1/3</span><button id="btnHowNext" class="btn primary"><span id="hNextL" data-i="next">次へ</span><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none"/></svg></button></div>
+  </div>
+</section>
+
+<section id="play" class="view" hidden>
+  <div class="hud">
+    <div id="total" class="total"><small data-i="damage">損害額</small><b id="totalV">¥0</b></div>
+    <div class="spd"><b id="kmh">0</b><small>km/h</small></div>
+  </div>
+  <button id="btnQuit" class="icon-btn quit" data-ia="quit"><svg viewBox="0 0 24 24" class="ic"><path d="M6 6l12 12M18 6L6 18" fill="none"/></svg></button>
+  <div id="speedfx" class="speedfx" aria-hidden="true"></div>
+  <div id="gauge" class="gauge" hidden><i id="gaugeF"></i><b id="gaugeV"></b></div>
+  <div id="combo" class="combo" hidden><b id="comboM">×1.5</b><span id="comboN"></span></div>
+  <div id="pops" class="pops" aria-hidden="true"></div>
+  <div id="big" class="bigtxt" hidden></div>
+  <div id="pullTip" class="pulltip" hidden><i class="fing"></i><span data-i="pull"></span></div>
+  <div id="hint" class="hint" hidden><span data-i="ejectHint"></span></div>
+  <div id="result" class="result" hidden>
+    <div class="rcard">
+      <div class="sheet">
+        <div class="shead"><span class="co" data-i="company"></span><span id="rDate" class="date"></span></div>
+        <h2 data-i="report">損害報告書</h2>
+        <table class="rows"><tbody id="rRows"></tbody></table>
+        <div class="rtotal"><span data-i="total"></span><b id="rTotal"></b></div>
+        <div class="vrow"><span class="vl" data-i="verdict"></span><div id="stamp" class="stamp"></div></div>
+        <dl class="stats">
+          <div><dt data-i="s_fell"></dt><dd id="sFell"></dd></div>
+          <div><dt data-i="s_broke"></dt><dd id="sBroke"></dd></div>
+          <div><dt data-i="s_speed"></dt><dd id="sSpeed"></dd></div>
+          <div><dt data-i="s_dist"></dt><dd id="sDist"></dd></div>
+          <div><dt data-i="s_combo"></dt><dd id="sCombo"></dd></div>
+          <div><dt data-i="s_strike"></dt><dd id="sStrike"></dd></div>
+        </dl>
+        <p class="rbest"><span data-i="best"></span> <b id="rBest"></b> <small id="rDiff"></small> <em id="rNew" data-i="newBest" hidden></em></p>
+      </div>
+      <div class="rbtns" data-ad-anchor><button id="btnAgain" class="btn primary big" data-i="again">もう一回</button><button id="btnPost" class="btn sub sq x" type="button" aria-label="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.9 1.2h3.7l-8 9.2L24 22.8h-7.4l-5.8-7.6-6.6 7.6H.5l8.6-9.8L0 1.2h7.6l5.3 7zm-1.3 19.4h2L6.5 3.3H4.3z"/></svg></button></div>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+  var opt={passive:false};
+  ['gesturestart','gesturechange','gestureend'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},opt)});
+  document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1&&e.cancelable)e.preventDefault()},opt);
+  var lastEnd=0;document.addEventListener('touchend',function(e){var n=Date.now();if(n-lastEnd<300&&e.cancelable&&!(e.target.closest&&e.target.closest('button,a')))e.preventDefault();lastEnd=n},opt);
+  document.addEventListener('dblclick',function(e){e.preventDefault()},opt);
+  window.addEventListener('wheel',function(e){if(e.ctrlKey)e.preventDefault()},opt);
+  window.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&['+','-','=','0',';'].indexOf(e.key)>=0)e.preventDefault()});
+})();
+(function(){
+  var errs=[];
+  window.addEventListener('error',function(e){errs.push((e.message||'error')+' @'+(e.filename||'')+':'+(e.lineno||''))});
+  window.addEventListener('unhandledrejection',function(e){errs.push('reject: '+(e.reason&&e.reason.message||e.reason))});
+  setTimeout(function(){
+    if(window.__jsUp) return;
+    var d=document.createElement('div');d.id='boot-err';
+    d.textContent='起動できませんでした / failed to start\n'+(errs.join('\n')||'(no error captured)')+'\n'+navigator.userAgent;
+    document.body.appendChild(d);
+  },12000);
+})();
+</script>
+<script src="sfx.js?v=1"></script>
+<script src="support.js?v=1" data-ja="缶コーヒー" data-en="a can of coffee" data-ko="캔커피"></script>
+<script type="module" src="js/game.js?v=1"></script>
+</body>
+</html>
