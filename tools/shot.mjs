@@ -24,6 +24,8 @@ for (const s of steps) {
   else if (s === 'launch') { await p.evaluate(() => window.ob.game.launch()) }
   else if (s.startsWith('wait')) await p.waitForTimeout(+s.slice(4))
   else if (s.startsWith('cam')) { const v = s.slice(3).split(':').map(Number); await p.evaluate(v => { const T = window.ob.THREE; window.ob.view.camHold = v.length ? { pos: new T.Vector3(v[0], v[1], v[2]), look: new T.Vector3(v[3], v[4], v[5]), fov: v[6] || 40 } : null }, v.length > 1 ? v : []); await p.waitForTimeout(200) }
+  else if (s.startsWith('tp')) { const [, z, v, x] = s.split(':').map(Number); await p.evaluate(([z, v, x]) => { const b = window.ob.game.chair.body; b.setTranslation({ x: x || 0, y: 0, z }, true); b.setLinvel({ x: 0, y: 0, z: v }, true); b.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true) }, [z, v, x]) }
+  else if (s.startsWith('brake')) await p.evaluate(on => window.ob.game.brake(on), s === 'brake1')
   else if (s === 'eject') await p.evaluate(() => window.ob.game.eject())
   else if (s.startsWith('shot')) await p.screenshot({ path: `shots/${name}-${s.slice(4) || 'x'}.png` })
   else if (s === 'result') { await p.waitForFunction(() => !document.getElementById('result').hidden, null, { timeout: 60000 }); await p.waitForTimeout(1200) }

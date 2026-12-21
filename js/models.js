@@ -253,6 +253,17 @@ const BUILD = {
     for (let k = 0; k < 4; k++) { const p = mesh(box(0.21, 0.01, 0.297), M.paper, (k % 2 ? 0.4 : -0.4), 0.76, -1.5 + k); p.rotation.y = k; g.add(p); }
     return g;
   },
+  // 社長室: 木の腰板＋白い壁、赤い絨毯
+  rwallF() { return bossWall(5.0, 0.2); },
+  rwallS() { return bossWall(0.2, 11.2); },
+  rwallB() { const g = bossWall(16, 0.2); const pic = mesh(box(1.4, 0.9, 0.04), M.gold, 0, 1.75, -0.12, false); g.add(pic); const cv = mesh(box(1.26, 0.76, 0.02), M.wbBoard, 0, 1.75, -0.14, false); cv.material = bossMat('portrait', 0x3a4f3a); g.add(cv); return g; },
+  rlintel() { const g = new THREE.Group(); g.add(mesh(box(6.4, 0.5, 0.2), bossMat('panel', 0x6b4a2e), 0, 2.55, 0)); return g; },
+  rug() {
+    const g = new THREE.Group();
+    const r = mesh(box(4.6, 0.006, 7.2), bossMat('rug', 0x8e1f24), 0, 0.003, 0, false); g.add(r);
+    const b = mesh(box(4.9, 0.004, 7.5), bossMat('rugEdge', 0xc9a227), 0, 0.002, 0, false); g.add(b);
+    return g;
+  },
   edesk() {
     const g = new THREE.Group();
     g.add(mesh(rbox(2.0, 0.06, 1.0, 0.02), M.wood, 0, 0.75, 0));
@@ -293,6 +304,16 @@ export function officeChair(fabric, o = {}) {
   return g;
 }
 
+const BM = {};
+function bossMat(k, c) { return BM[k] || (BM[k] = new THREE.MeshStandardMaterial({ color: c, roughness: k === 'rug' ? 0.95 : 0.55 })); }
+// 社長室の壁（幅 w・奥行 d・高さ 2.8）。下 1m は木の腰板
+function bossWall(w, d) {
+  const g = new THREE.Group();
+  g.add(mesh(box(w, 1.8, d), M.wall, 0, 1.9, 0));
+  g.add(mesh(box(w + 0.02, 1.0, d + 0.02), bossMat('panel', 0x6b4a2e), 0, 0.5, 0));
+  g.add(mesh(box(w + 0.03, 0.05, d + 0.03), bossMat('trim', 0x3d2a1a), 0, 1.02, 0, false));
+  return g;
+}
 export function buildProp(kind) {
   const f = BUILD[kind];
   return f ? f() : new THREE.Group();

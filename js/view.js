@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { PARTS, NPART, S } from './skel.js';
-import { CHUNK, HALF_W } from './course.js';
-import { initMaterials, buildProp, officeChair, cityTexture } from './models.js';
+import { CHUNK, HALF_W, LINE_Z, ROOM_HW } from './course.js?v=2';
+import { initMaterials, buildProp, officeChair, cityTexture } from './models.js?v=2';
 
 const CEIL = 2.8;
 const DRIVE = [ // 部位 → その部位で動かす骨（休みの姿勢の世界行列からのずれを保つ）
@@ -21,13 +21,13 @@ export function createView(canvas, game, assets, opt = {}) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xdfe4e8);
-  scene.fog = new THREE.Fog(0xdfe3e6, 26, 62);
+  scene.fog = new THREE.Fog(0xdfe3e6, 34, 88);
   const M = initMaterials(renderer);
   // 反射の元（部屋の光）
   const pm = new THREE.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(envScene(), 0.04).texture; scene.environmentIntensity = 0.55;
 
-  const camera = new THREE.PerspectiveCamera(60, 1, 0.08, 90);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.08, 110);
   const hemi = new THREE.HemisphereLight(0xffffff, 0x6a6a70, 1.25); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff3e0, 1.6); // 窓（+x）からの光
   sun.castShadow = true; const sz = touch ? 1024 : 2048; sun.shadow.mapSize.set(sz, sz);
@@ -189,6 +189,7 @@ export function createView(canvas, game, assets, opt = {}) {
     }
     const g = buildProp(e.kind);
     if (e.kind === 'sign') addSignFace(g, e.text);
+    if (e.kind === 'rlintel') addPlate(g);
     scene.add(g);
     views.set(e.id, { type: 'prop', root: g, screen: g.getObjectByName('screen') });
     syncProp(e, views.get(e.id));
@@ -204,6 +205,16 @@ export function createView(canvas, game, assets, opt = {}) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const f = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.96), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }));
     f.position.set(0, 0.6, 0.021); g.add(f);
+  }
+  // 社長室の入口の札（金の文字）
+  function addPlate(g) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#2a1c10'; x.fillRect(0, 0, 512, 128); x.strokeStyle = '#c9a227'; x.lineWidth = 6; x.strokeRect(8, 8, 496, 112);
+    x.fillStyle = '#e8c860'; x.font = '900 72px "Hiragino Mincho ProN","Yu Mincho",serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText((assets.labels && assets.labels.room) || '社長室', 256, 68);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), new THREE.MeshStandardMaterial({ map: t, roughness: 0.4, metalness: 0.2 }));
+    f.position.set(0, 2.55, -0.105); f.rotation.y = Math.PI; g.add(f);
   }
   function syncProp(e, v) {
     if (!e.body) return;
@@ -229,6 +240,12 @@ export function createView(canvas, game, assets, opt = {}) {
   const aimLine = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 1), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.85, depthWrite: false }));
   aimLine.rotation.x = -Math.PI / 2; aimLine.position.y = 0.02; scene.add(aimLine);
   const aimHead = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 3), aimLine.material); aimHead.rotation.x = Math.PI / 2; scene.add(aimHead);
+
+  // ---------- 社長の机の前の線と、止まった所からの距離の線 ----------
+  const tapeC = document.createElement('canvas'); tapeC.width = 64; tapeC.height = 8; { const x = tapeC.getContext('2d'); for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#f2c200' : '#1d2430'; x.fillRect(i * 8, 0, 8, 8); } }
+  const tapeT = new THREE.CanvasTexture(tapeC); tapeT.wrapS = THREE.RepeatWrapping; tapeT.repeat.set(ROOM_HW * 2 / 0.5, 1); tapeT.colorSpace = THREE.SRGBColorSpace;
+  const stopLine = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_HW * 2, 0.08), new THREE.MeshBasicMaterial({ map: tapeT })); stopLine.rotation.x = -Math.PI / 2; stopLine.position.set(0, 0.012, LINE_Z - 0.04); scene.add(stopLine);
+  const measure = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 1), new THREE.MeshBasicMaterial({ color: 0xe0362f })); measure.rotation.x = -Math.PI / 2; measure.visible = false; scene.add(measure);
 
   // ---------- カメラ ----------
   const cam = { pos: new THREE.Vector3(0, 2.4, -4.6), look: new THREE.Vector3(0, 0.9, 6), fov: 60, shake: 0, mode: 'aim', endT: 0, heading: 0 };
@@ -256,6 +273,8 @@ export function createView(canvas, game, assets, opt = {}) {
       case 'topple': cam.shake = Math.max(cam.shake, Math.min(0.25, ev.speed * 0.02)); fx.burst('dust', ev.pos.clone().setY(0.2), 6, 0.6); break;
       case 'strike': cam.shake = 0.5; break;
       case 'eject': cam.shake = 0.3; break;
+      case 'hit': cam.shake = Math.max(cam.shake, Math.min(0.45, 0.08 + ev.dv * 0.09)); if (ev.pos) fx.burst(ev.e.kind === 'box' ? 'paper' : 'dust', ev.pos.clone().setY(0.4), 6 + Math.round(ev.dv * 4), 1.2); break;
+      case 'crash': cam.shake = 0.8; fx.burst('paper', new THREE.Vector3(0, 0.95, LINE_Z + 0.5), 14, 2.2); break;
       case 'bump': if (ev.speed > 3) cam.shake = Math.max(cam.shake, Math.min(0.3, ev.speed * 0.015)); if (ev.e && (ev.e.kind === 'desk')) fx.burst('paper', ev.e.body ? vecOf(ev.e.body.translation()).setY(0.9) : null, 8, 1.6); break;
     }
   };
@@ -267,7 +286,7 @@ export function createView(canvas, game, assets, opt = {}) {
       const v = views.get(e.id); if (!v) continue;
       if (v.type === 'prop') { if (e.body && !e.body.isSleeping()) syncProp(e, v); }
       else if (v.type === 'person') {
-        const near = Math.abs(e.parts[0].p.z - cam.pos.z) < 60;
+        const near = Math.abs(e.parts[0].p.z - camera.position.z) < 60;
         v.root.visible = near; v.card.visible = near; if (v.tie) v.tie.visible = near;
         if (!near) continue;
         posePerson(v, e.parts, e.kind === 'hero' ? { wind: game.ejected ? game.speed() / 14 : game.chairSpeed() / 14, t } : { wind: 0, t });
@@ -297,6 +316,12 @@ export function createView(canvas, game, assets, opt = {}) {
       aimHead.position.set(Math.sin(a) * (0.7 + L), 0.06, Math.cos(a) * (0.7 + L)); aimHead.rotation.set(Math.PI / 2, 0, -a);
       aimLine.material.color.setHSL(0.13 - game.aimPower * 0.13, 0.9, 0.55);
     }
+    // ブレーキ中は足元から煙
+    if (game.braking && game.chairSpeed() > 0.3 && Math.random() < 0.5) { const fq = heroChair.quaternion; fx.burst('dust', new THREE.Vector3(0, 0.05, 0.62).applyQuaternion(fq).add(heroChair.position), 2, 0.5); }
+    // 止まったら、足の先から机の前の線まで赤い線
+    const showM = game.gap != null && game.phase !== 'run' && game.gap < 12;
+    measure.visible = showM;
+    if (showM) { const fz = game.frontZ(), L = Math.max(0.01, LINE_Z - fz); measure.scale.y = L; measure.position.set(ct.x, 0.015, fz + L / 2); }
     fx.update(simDt, camera.position);
     updateCamera(dtReal);
     // 影は主人公の周りだけ
@@ -315,11 +340,25 @@ export function createView(canvas, game, assets, opt = {}) {
     if (game.phase === 'aim') cam.heading = game.aimDx * 18 * Math.PI / 180 * 0.5;
     const hx = Math.sin(cam.heading), hz = Math.cos(cam.heading);
     let back = 4.6, up = 2.35, ahead = 7, fov = 60 + Math.min(14, sp * 0.55);
-    if (game.phase === 'done' || game.phase === 'settle') { back = 6.5; up = 2.55; ahead = 1; fov = 62; }
-    const want = new THREE.Vector3(f.x - hx * back, Math.min(CEIL - 0.25, (game.ejected ? f.y : 0) + up), f.z - hz * back);
+    let want, look;
+    const ended = game.phase === 'done' || game.phase === 'settle' || game.phase === 'crash';
+    if (ended && game.endReason !== 'crash' && game.phase !== 'crash' && LINE_Z - f.z < 14) {
+      // 止まった: 横から、主人公と社長の机の間が見えるように
+      // 止まった: 斜め後ろの上から、主人公・距離の線・社長が一度に入るように
+      const span = Math.max(0.3, LINE_Z - f.z), sx = f.x > 0.3 ? -1 : 1;
+      // 結果の紙が下に重なるので、見せたい物は画面の上半分に来るよう下を向けて撮る
+      want = new THREE.Vector3(f.x + sx * (1.2 + span * 0.25), 2.6, f.z - 2.2 - span * 0.35);
+      look = new THREE.Vector3(f.x * 0.4, -1.1, (f.z + LINE_Z) / 2 - 0.6); fov = 62;
+    } else if (ended) {
+      // 激突: 斜め後ろの高い所から机と社長
+      const bz = Math.max(f.z, LINE_Z - 1);
+      want = new THREE.Vector3(f.x * 0.5 - 2.0, 2.55, bz - 4.8); look = new THREE.Vector3(0, 0.7, bz + 1.2); fov = 58;
+    } else {
+      want = new THREE.Vector3(f.x - hx * back, Math.min(CEIL - 0.25, up), f.z - hz * back);
+      look = new THREE.Vector3(f.x + hx * ahead, 0.7, f.z + hz * ahead);
+    }
     want.x = Math.max(-HALF_W + 0.4, Math.min(HALF_W - 0.4, want.x));
-    const look = new THREE.Vector3(f.x + hx * ahead, 0.7 + (game.ejected ? f.y * 0.5 : 0), f.z + hz * ahead);
-    const k = Math.min(1, dt * (game.phase === 'aim' ? 6 : 5));
+    const k = Math.min(1, dt * (game.phase === 'aim' ? 6 : ended ? 2.2 : 5));
     cam.pos.lerp(want, k); cam.look.lerp(look, Math.min(1, dt * 7));
     cam.fov += (fov - cam.fov) * Math.min(1, dt * 3);
     camera.fov = cam.fov; camera.updateProjectionMatrix();

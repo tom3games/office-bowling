@@ -73,7 +73,7 @@ await t('OGP 一式がある', async () => {
   const r = await p.evaluate(() => ['og:title', 'og:description', 'og:image', 'og:url', 'og:type'].map(k => !!document.querySelector(`meta[property="${k}"]`)).concat(!!document.querySelector('meta[name="twitter:card"]')))
   expect(r.every(Boolean), JSON.stringify(r))
 })
-await t('スタート→遊び方3ページ→突撃で遊ぶ画面へ', async () => {
+await t('スタート→遊び方3ページ→出発で遊ぶ画面へ', async () => {
   await p.click('#btnStart')
   const pages = []
   for (let i = 0; i < 3; i++) { pages.push(await p.textContent('#hPg')); await p.click('#btnHowNext') }
@@ -85,7 +85,7 @@ await t('指で下に引いて離すと発射（強さと向きが引いた量�
   await p.waitForTimeout(150)
   const r = await G(p, () => { const g = window.ob.game; return { phase: g.phase, v: +g.launchV.toFixed(1), a: +(g.launchA * 180 / Math.PI).toFixed(1), ejected: g.ejected } })
   // 左へ引いたので右（-x・角度は負）へ飛ぶ（ゴムを引くのと同じ向き）
-  expect(r.phase === 'run' && r.v > 17 && r.a < -2 && !r.ejected, JSON.stringify(r)); return r
+  expect(r.phase === 'run' && r.v > 12 && r.a < -2 && !r.ejected, JSON.stringify(r)); return r
 })
 await t('走行中: 右へなぞると右へ体重移動（画面の右）', async () => {
   const cdp = p.__cdp
@@ -96,29 +96,28 @@ await t('走行中: 右へなぞると右へ体重移動（画面の右）', asy
   const after = await G(p, () => ({ lt: window.ob.game.leanTarget, ej: window.ob.game.ejected }))
   expect(lean < -0.3 && after.lt === 0 && !after.ej, JSON.stringify({ lean, after })); return { lean }
 })
-await t('走行中: 上に払うとジャンプ・下に払うとかがむ（飛び出さない）', async () => {
-  await swipe(p, lerp([200, 600], [200, 520], 4), 90)
-  const j = await G(p, () => window.ob.game.jumpCd > 0 || window.ob.game.jumpBuf > 0)
-  await p.waitForTimeout(700)
-  await swipe(p, lerp([200, 500], [200, 590], 4), 90)
-  const d = await G(p, () => ({ duck: window.ob.game.duckT > 0, ej: window.ob.game.ejected }))
-  expect(j && d.duck && !d.ej, JSON.stringify({ j, d }))
-})
-await t('走行中: タップで飛び出す（1回だけ）', async () => {
+await t('走行中: ブレーキは押している間だけ効き、離したらもう使えない（タップで何も飛び出さない）', async () => {
   await p.touchscreen.tap(200, 500)
-  await p.waitForTimeout(100)
-  const r = await G(p, () => ({ ej: window.ob.game.ejected, phase: window.ob.game.phase, bodies: !!window.ob.game.heroEnt.bodies }))
-  await p.touchscreen.tap(200, 500)
-  expect(r.ej && r.phase === 'fly' && r.bodies, JSON.stringify(r)); return r
+  const vis = await G(p, () => !document.getElementById('btnBrake').hidden)
+  const box = await p.locator('#btnBrake').boundingBox()
+  const cdp = p.__cdp
+  const v0 = await G(p, () => window.ob.game.chairSpeed())
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] })
+  await p.waitForTimeout(300)
+  const on = await G(p, () => ({ b: window.ob.game.braking, cls: document.getElementById('btnBrake').classList.contains('on') }))
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await p.waitForTimeout(50)
+  const off = await G(p, () => ({ b: window.ob.game.braking, used: window.ob.game.brakeUsed, again: window.ob.game.brake(true), ej: window.ob.game.ejected, left: +window.ob.game.brakeLeft.toFixed(2) }))
+  expect(vis && on.b && on.cls && !off.b && off.used && off.again === false && !off.ej && off.left < 3, JSON.stringify({ vis, on, off, v0 })); return { on, off }
 })
 await t('結果の損害報告書が出て、合計が表の合計と一致', async () => {
   await p.waitForFunction(() => !document.getElementById('result').hidden, null, { timeout: 30000 })
   const r = await G(p, () => {
     const num = s => +s.replace(/[^\d]/g, '')
     const rows = [...document.querySelectorAll('#rRows td')].map(td => num(td.textContent))
-    return { sum: rows.reduce((a, b) => a + b, 0), total: num(document.getElementById('rTotal').textContent), game: window.ob.game.total, stamp: document.getElementById('stamp').textContent }
+    return { sum: rows.reduce((a, b) => a + b, 0), total: num(document.getElementById('rTotal').textContent), game: window.ob.game.total, stamp: document.getElementById('stamp').textContent, gap: document.getElementById('rGap').textContent, cm: window.ob.game.cm() }
   })
-  expect(r.sum === r.total && r.total === r.game && r.stamp, JSON.stringify(r)); return r
+  expect(r.sum === r.total && r.total === r.game && r.stamp && r.gap, JSON.stringify(r)); return r
 })
 await t('Xで共有: 作 @ktomo_dev と #OFFICEBOWLING と横丁の URL', async () => {
   await p.click('#btnPost')
@@ -136,50 +135,73 @@ await t('少し引いただけで離すと発射しない（誤発射なし）',
   expect(r === 'aim', r)
 })
 // ---- 物理と採点（ページの中で時間を止めて進める）
-await t('置いただけで物が壊れない・点が入らない（300m 先まで上を通過）', async () => {
+await t('置いただけで物が壊れない・点が入らない（コースの上を通過）', async () => {
   const r = await G(p, () => {
     const o = window.ob; o.dbg.pause(); o.newGame(); const g = o.game
     let scores = 0, breaks = 0
     g.aim(0, 0.5); g.launch()
     const t0 = performance.now()
-    for (let i = 0; i < 1100; i++) {
-      g.chair.body.setTranslation({ x: 0, y: 6, z: i * 0.3 }, true); g.chair.body.setLinvel({ x: 0, y: 0, z: 0 }, true)
-      g.step(); for (const ev of g.events) { if (ev.t === 'score' && ev.cat !== 'dist') scores++; if (ev.t === 'break' || ev.t === 'glass') breaks++ ; o.view.onEvent(ev) } g.events.length = 0
+    for (let i = 0; i < 300; i++) {
+      g.chair.body.setTranslation({ x: 0, y: 6, z: i * 0.2 }, true); g.chair.body.setLinvel({ x: 0, y: 0, z: 0.01 }, true)
+      g.step(); for (const ev of g.events) { if (ev.t === 'score') scores++; if (ev.t === 'break' || ev.t === 'hit' || ev.t === 'crash') breaks++; o.view.onEvent(ev) } g.events.length = 0
     }
     const ms = performance.now() - t0
-    const r = { scores, breaks, chunks: g.chunks.size, ents: g.ents.size, bodies: g.world.bodies.len(), msPerStep: +(ms / 1100).toFixed(2) }
+    const r = { scores, breaks, ents: g.ents.size, bodies: g.world.bodies.len(), msPerStep: +(ms / 300).toFixed(2) }
     o.newGame(); o.dbg.pause(false); return r
   })
-  expect(r.scores === 0 && r.breaks === 0 && r.chunks <= 6, JSON.stringify(r)); return r
+  expect(r.scores === 0 && r.breaks === 0, JSON.stringify(r)); return r
 })
-await t('同じ人・同じ物から2回点が入らない／ストライクは1回100万円', async () => {
+await t('何にも当たらなければ、一番弱く出しても社長に激突する', async () => {
   const r = await G(p, () => {
     const o = window.ob; o.dbg.pause(); o.newGame(); const g = o.game
-    const seen = new Set(); let dup = 0, strikes = 0, strikeYen = 0
+    g.aim(0, 0.12); g.launch()
+    let hits = 0
+    for (let i = 0; i < 60 * 30 && g.phase !== 'done'; i++) {
+      // 通り道の物を消して、本当に何にも当たらない場合を見る
+      g.step(); for (const ev of g.events) { if (ev.t === 'hit') hits++; o.view.onEvent(ev) } g.events.length = 0
+      if (i === 0) for (const e of g.ents.values()) if (!e.boss && e.kind !== 'chair' && e.kind !== 'hero' && e.cols && !e.kind.startsWith('r')) for (const c of e.cols) c.setEnabled(false)
+    }
+    const r = { reason: g.endReason, cm: g.cm(), hits, phase: g.phase, launchV: +g.launchV.toFixed(1), shacho: g.shacho.state }
+    o.newGame(); o.dbg.pause(false); return r
+  })
+  expect(r.reason === 'crash' && r.cm === null && r.hits === 0 && r.shacho === 'rag', JSON.stringify(r)); return r
+})
+await t('同じ人・同じ物から2回点が入らない／激突で社長が倒れ懲戒解雇・結果は止まる', async () => {
+  const r = await G(p, () => {
+    const o = window.ob; o.dbg.pause(); o.newGame(); const g = o.game
+    const seen = new Set(); let dup = 0, hits = new Set(), hitDup = 0
     g.aim(0, 1); g.launch()
     for (let i = 0; i < 60 * 40 && g.phase !== 'done'; i++) {
-      if (g.phase === 'run' && g.chairSpeed() < 2 && g.t - g.runT > 2) g.eject()
       g.step()
       for (const ev of g.events) {
-        if (ev.t === 'score' && ev.e && ev.cat !== 'strike') { const k = ev.e.id; if (seen.has(k)) dup++; seen.add(k) }
-        if (ev.t === 'strike') strikes++
-        if (ev.t === 'score' && ev.cat === 'strike') strikeYen += ev.amount
+        if (ev.t === 'score' && ev.e) { const k = ev.e.id; if (seen.has(k)) dup++; seen.add(k) }
+        if (ev.t === 'hit') { if (hits.has(ev.e.id)) hitDup++; hits.add(ev.e.id) }
         o.view.onEvent(ev)
       }
       g.events.length = 0
     }
     const after = g.total; for (let i = 0; i < 120; i++) g.step(); g.events.length = 0
-    const r = { dup, strikes, strikeYen, scored: seen.size, phase: g.phase, frozen: g.total === after, total: g.total }
+    const r = { dup, hitDup, scored: seen.size, phase: g.phase, reason: g.endReason, frozen: g.total === after, boss: g.score.boss }
     o.newGame(); o.dbg.pause(false); return r
   })
-  expect(r.dup === 0 && r.strikes === 1 && r.strikeYen === 1e6 && r.phase === 'done' && r.frozen, JSON.stringify(r)); return r
+  expect(r.dup === 0 && r.hitDup === 0 && r.phase === 'done' && r.reason === 'crash' && r.boss === 3e6 && r.frozen, JSON.stringify(r)); return r
+})
+await t('社長の手前で止まると距離が cm で出て、自己ベストに残る', async () => {
+  const r = await G(p, async () => {
+    const o = window.ob; o.newGame(); o.startRun(); const g = o.game
+    g.aim(0, 0.5); g.launch()
+    g.chair.body.setTranslation({ x: 0, y: 0, z: 63.0 }, true); g.chair.body.setLinvel({ x: 0, y: 0, z: 1.2 }, true)
+    for (let i = 0; i < 400 && !document.getElementById('result').offsetParent; i++) await new Promise(r => setTimeout(r, 25))
+    return { reason: g.endReason, cm: g.cm(), gapTxt: document.getElementById('rGap').textContent, stamp: document.getElementById('stamp').textContent, best: localStorage.getItem('ob_bestCm'), shacho: g.shacho.state }
+  })
+  expect(r.reason === 'stop' && r.cm > 0 && r.cm < 200 && /cm|m/.test(r.gapTxt) && r.stamp !== '懲戒解雇' && +r.best === r.cm && r.shacho === 'stand', JSON.stringify(r)); return r
 })
 await t('20回続けてリトライしても体の数が増えない・エラーなし', async () => {
   const r = await G(p, () => {
     const o = window.ob; o.dbg.pause(); const counts = []
     for (let k = 0; k < 20; k++) {
       o.newGame(); const g = o.game; g.aim((k % 5 - 2) * 0.3, 0.6 + (k % 3) * 0.2); g.launch()
-      for (let i = 0; i < 240; i++) { if (i === 150) g.eject(); g.step(); for (const ev of g.events) o.view.onEvent(ev); g.events.length = 0 }
+      for (let i = 0; i < 240; i++) { if (i === 150) g.chair.body.setTranslation({ x: 0, y: 0, z: 64 }, true); g.step(); for (const ev of g.events) o.view.onEvent(ev); g.events.length = 0 }
       counts.push(o.view.scene.children.length)
     }
     o.newGame(); o.dbg.pause(false)
@@ -198,16 +220,15 @@ await p.close()
 {
   const q = await open(browser, { viewport: { width: 1440, height: 900 } })
   await toPlay(q)
-  await t('PC: マウスで下に引いて発射・A/D で体重移動・W ジャンプ・S かがむ・スペースで飛び出す', async () => {
+  await t('PC: マウスで下に引いて発射・A/D で体重移動・スペースを押している間だけブレーキ', async () => {
     await q.mouse.move(720, 300); await q.mouse.down(); await q.mouse.move(720, 700, { steps: 10 }); await q.mouse.up()
     await q.waitForTimeout(200)
     const a = await G(q, () => window.ob.game.phase)
     await q.keyboard.down('a'); await q.waitForTimeout(60); const l = await G(q, () => window.ob.game.leanTarget); await q.keyboard.up('a')
     await q.keyboard.down('ArrowRight'); await q.waitForTimeout(60); const rr = await G(q, () => window.ob.game.leanTarget); await q.keyboard.up('ArrowRight')
-    await q.keyboard.press('w'); const j = await G(q, () => window.ob.game.jumpCd > 0 || window.ob.game.jumpBuf > 0)
-    await q.keyboard.press('s'); const d = await G(q, () => window.ob.game.duckT > 0)
-    await q.keyboard.press(' '); const e = await G(q, () => window.ob.game.ejected)
-    expect(a === 'run' && l === 1 && rr === -1 && j && d && e, JSON.stringify({ a, l, rr, j, d, e }))
+    await q.keyboard.down(' '); await q.waitForTimeout(150); const j = await G(q, () => window.ob.game.braking)
+    await q.keyboard.up(' '); const d = await G(q, () => !window.ob.game.braking && window.ob.game.brakeUsed)
+    expect(a === 'run' && l === 1 && rr === -1 && j && d, JSON.stringify({ a, l, rr, j, d }))
   })
   await t('PC: エラーなし', async () => { expect(q.errs.length === 0, q.errs.join('|')) })
   await q.close()
@@ -225,7 +246,7 @@ for (const [w, h, name] of SIZES) {
     await G(q, () => { const g = window.ob.game; g.aim(0, 1); g.launch() })
     await q.waitForTimeout(2500)
     await q.screenshot({ path: `${ROOT}/shots/fit-${name}-${lang}-run.png` })
-    await G(q, () => window.ob.game.eject())
+    await G(q, () => { const b = window.ob.game.chair.body; b.setTranslation({ x: 0, y: 0, z: 60 }, true); b.setLinvel({ x: 0, y: 0, z: 8 }, true) })
     await q.waitForFunction(() => !document.getElementById('result').hidden, null, { timeout: 60000 }); await q.waitForTimeout(900)
     views.result = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-${lang}-result.png` })
     for (const [v, r] of Object.entries(views)) await t(`一画面に収まる ${name} ${lang} ${w}x${h} ${v}`, async () => { expect(!r.over.length, JSON.stringify(r)) })
@@ -241,9 +262,9 @@ await t('WebKit: スタート→発射→飛び出し→結果まで通る', asy
   await toPlay(wp)
   await G(wp, () => { const g = window.ob.game; g.aim(0.2, 0.9); g.launch() })
   await wp.waitForTimeout(1500)
-  await wp.touchscreen.tap(200, 500)
+  await G(wp, () => { const b = window.ob.game.chair.body; b.setTranslation({ x: 0, y: 0, z: 60 }, true); b.setLinvel({ x: 0, y: 0, z: 8 }, true) })
   await wp.waitForFunction(() => !document.getElementById('result').hidden, null, { timeout: 30000 })
-  return await G(wp, () => ({ total: window.ob.game.total, ej: window.ob.game.ejected }))
+  return await G(wp, () => ({ total: window.ob.game.total, reason: window.ob.game.endReason }))
 })
 await t('WebKit: 実際には無音', async () => { const r = await wp.evaluate(() => window.__muteOk()); expect(r, r) })
 await t('WebKit: エラーなし', async () => { expect(wp.errs.length === 0, wp.errs.join('|')) })

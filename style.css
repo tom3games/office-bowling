@@ -154,3 +154,20 @@ button,canvas{touch-action:manipulation}
   .stats{font-size:10.5px;line-height:1.22;gap:0 12px}.rbest{margin:2px 0 0;font-size:10.5px}
   .rcard{gap:6px}.rbtns .big,.rbtns .x{min-height:42px;padding-top:6px;padding-bottom:6px}
 }
+/* 社長室チキンレース（2026-12-21） */
+.total{border-left-color:var(--caution)}
+.total b{min-width:5.2em}
+.total.near b{color:var(--shu)}
+.brake{position:absolute;right:16px;bottom:calc(var(--bot) + 22px);width:88px;height:88px;border-radius:50%;border:0;padding:0;background:rgba(29,36,48,.72);color:#fff;box-shadow:inset 0 0 0 3px rgba(255,255,255,.85),0 4px 0 rgba(0,0,0,.35);display:grid;place-items:center;cursor:pointer;touch-action:none;overflow:hidden}
+.brake svg{width:50px;height:50px;position:relative;z-index:1}
+.brake i{position:absolute;left:0;right:0;bottom:0;height:100%;background:var(--shu);transform-origin:bottom;transform:scaleY(1);opacity:.55}
+.brake.on{background:var(--shu);transform:scale(.94);box-shadow:inset 0 0 0 3px #fff,0 1px 0 rgba(0,0,0,.35)}
+.brake.used{opacity:.3}
+.rgap{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:2px 0 4px;border-bottom:1.5px solid var(--ink)}
+.rgap span{font:800 14px var(--sans)}
+.rgap b{font:900 clamp(40px,12vw,54px)/1 var(--cond);color:var(--shu);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rgap b small{font:800 .45em var(--sans);margin-left:3px}
+.rgap.crash b{font-size:clamp(30px,9vw,40px)}
+.rtotal b{font:900 18px/1.2 var(--sans);color:var(--ink)}
+.rows{margin-top:2px}
+@media (max-height:680px){.rgap b{font-size:40px}.brake{width:76px;height:76px}}
