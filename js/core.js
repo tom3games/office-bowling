@@ -3,13 +3,13 @@
 // 当たった物は物理で飛ばす。壁だけは物理の跳ね返りに任せる
 import { Vector3, Quaternion } from '../vendor/three.core.min.js';
 import { PARTS, NPART, P, J, S, makePose, fk, newParts, hingeAxis, TOTAL_MASS } from './skel.js';
-import { buildCourse, CHUNK, HALF_W, NCHUNK, LINE_Z } from './course.js?v=2';
+import { buildCourse, CHUNK, HALF_W, NCHUNK, LINE_Z } from './course.js?v=4';
 
 export const RULE_VERSION = 2;
 export const TUNE = {
   dt: 1 / 60,
-  vMin: 10.5, vMax0: 13, maxAngle: 10 * Math.PI / 180,   // どれだけ弱く出しても、何にも当たらなければ社長に激突する
-  decel: 0.3,                 // よく滑る床（自然な減速 m/s²）
+  vMin: 10.5, vMax0: 12.5, maxAngle: 10 * Math.PI / 180,   // どれだけ弱く出しても、何にも当たらなければ社長に激突する
+  decel: 0.35,                // よく滑る床（自然な減速 m/s²）
   steerAcc: 7.5, leanRate: 3.2,
   brakeDec: 3.0, brakeMax: 3.5,   // 足のブレーキ（1回だけ・押している間・合計 3.5 m/s まで）
   stopHold: 0.35,
@@ -22,7 +22,7 @@ export const TUNE = {
 export const STOP = {
   staff: 1.6, bucho: 2.2,
   box: 0.7, trash: 0.4, plant: 1.0, ochair: 0.9, extinguisher: 0.4, wboard: 1.4, water: 1.8,
-  desk: 2.4, locker: 3.0, copier: 4.0, partition: 1.2, mtable: 3.0,
+  desk: 2.4, locker: 3.0, copier: 3.2, partition: 1.2, mtable: 3.0,
   monitor: 0.15, keyboard: 0.05, mug: 0.03, bottle: 0.03, phone: 0.05, pctower: 0.3,
 };
 export const VALUES = { staff: 100000, bucho: 500000, shacho: 3000000 };
@@ -104,8 +104,8 @@ export function createGame(opt = {}) {
 
   // 床と壁
   const fixedBody = world.createRigidBody(R.RigidBodyDesc.fixed());
-  world.createCollider(R.ColliderDesc.cuboid(HALF_W + 2, 0.5, 60).setTranslation(0, -0.5, 40).setFriction(0.7).setCollisionGroups(GRP.world), fixedBody);
-  for (const s of [-1, 1]) walls.add(world.createCollider(R.ColliderDesc.cuboid(0.3, 2, 60).setTranslation(s * (HALF_W + 0.3), 2, 40).setFriction(0).setFrictionCombineRule(R.CoefficientCombineRule.Min).setRestitution(0.2).setCollisionGroups(GRP.world), fixedBody).handle);
+  world.createCollider(R.ColliderDesc.cuboid(HALF_W + 2, 0.5, 90).setTranslation(0, -0.5, 80).setFriction(0.7).setCollisionGroups(GRP.world), fixedBody);
+  for (const s of [-1, 1]) walls.add(world.createCollider(R.ColliderDesc.cuboid(0.3, 2, 90).setTranslation(s * (HALF_W + 0.3), 2, 80).setFriction(0).setFrictionCombineRule(R.CoefficientCombineRule.Min).setRestitution(0.2).setCollisionGroups(GRP.world), fixedBody).handle);
   walls.add(world.createCollider(R.ColliderDesc.cuboid(HALF_W, 2, 0.3).setTranslation(0, 2, -6.3).setCollisionGroups(GRP.world), fixedBody).handle);
 
   // ---------- 椅子と主人公 ----------
@@ -138,7 +138,12 @@ export function createGame(opt = {}) {
     FRONT_PTS.forEach((p, i) => { if (g.ejected && i < 4) return; tmpV.set(p[0], p[1], p[2]).applyQuaternion(q); mz = Math.max(mz, tmpV.z + t.z); });
     return mz;
   };
-  g.gapNow = () => LINE_Z - g.frontZ();
+  // 点: 足の先から社長の机までの距離。机の幅（±1.0）の外を通れば横の距離も入る。線を越えても机に触れていなければ有効
+  g.gapNow = () => {
+    const dz = Math.max(0, LINE_Z - g.frontZ(), g.frontZ() - (LINE_Z + 1.0));
+    const dx = Math.max(0, Math.abs(chairBody.translation().x) - 1.0 - 0.3);
+    return Math.hypot(dz, dx);
+  };
 
   // ---------- 置く物 ----------
   const scene = { ents: [] };
@@ -530,8 +535,6 @@ export function createGame(opt = {}) {
           g.ev({ t: 'hit', e: o, dv, pre, post: sp, pos: entPos(o) || vec(chairBody.translation()) });
         }
         chairBody.setLinvel({ x: dir.x * sp, y: pv.y, z: dir.z * sp }, true);
-        // 机の前の線を越えたら激突（机の横をすり抜けても）
-        if (g.gapNow() < -0.02) crash(g.bossDesk);
       }
     }
 

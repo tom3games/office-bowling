@@ -2,9 +2,9 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import RAPIER from '../vendor/rapier.mjs?v=1'
-import { initPhysics, createGame, TUNE } from './core.js?v=3'
-import { createView } from './view.js?v=2'
-import { t, lang, setLang, apply as applyLang, onLang, fmtYen, fmtDist } from './i18n.js?v=2'
+import { initPhysics, createGame, TUNE } from './core.js?v=4'
+import { createView } from './view.js?v=4'
+import { t, lang, setLang, apply as applyLang, onLang, fmtYen, fmtDist } from './i18n.js?v=3'
 
 window.__jsUp = true
 const $ = id => document.getElementById(id)

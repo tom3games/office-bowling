@@ -141,12 +141,12 @@ await t('置いただけで物が壊れない・点が入らない（コース�
     let scores = 0, breaks = 0
     g.aim(0, 0.5); g.launch()
     const t0 = performance.now()
-    for (let i = 0; i < 300; i++) {
+    for (let i = 0; i < 700; i++) {
       g.chair.body.setTranslation({ x: 0, y: 6, z: i * 0.2 }, true); g.chair.body.setLinvel({ x: 0, y: 0, z: 0.01 }, true)
       g.step(); for (const ev of g.events) { if (ev.t === 'score') scores++; if (ev.t === 'break' || ev.t === 'hit' || ev.t === 'crash') breaks++; o.view.onEvent(ev) } g.events.length = 0
     }
     const ms = performance.now() - t0
-    const r = { scores, breaks, ents: g.ents.size, bodies: g.world.bodies.len(), msPerStep: +(ms / 300).toFixed(2) }
+    const r = { scores, breaks, ents: g.ents.size, bodies: g.world.bodies.len(), msPerStep: +(ms / 700).toFixed(2) }
     o.newGame(); o.dbg.pause(false); return r
   })
   expect(r.scores === 0 && r.breaks === 0, JSON.stringify(r)); return r
@@ -190,18 +190,41 @@ await t('社長の手前で止まると距離が cm で出て、自己ベスト�
   const r = await G(p, async () => {
     const o = window.ob; o.newGame(); o.startRun(); const g = o.game
     g.aim(0, 0.5); g.launch()
-    g.chair.body.setTranslation({ x: 0, y: 0, z: 63.0 }, true); g.chair.body.setLinvel({ x: 0, y: 0, z: 1.2 }, true)
+    g.chair.body.setTranslation({ x: 0, y: 0, z: 127.0 }, true); g.chair.body.setLinvel({ x: 0, y: 0, z: 1.2 }, true)
     for (let i = 0; i < 400 && !document.getElementById('result').offsetParent; i++) await new Promise(r => setTimeout(r, 25))
     return { reason: g.endReason, cm: g.cm(), gapTxt: document.getElementById('rGap').textContent, stamp: document.getElementById('stamp').textContent, best: localStorage.getItem('ob_bestCm'), shacho: g.shacho.state }
   })
   expect(r.reason === 'stop' && r.cm > 0 && r.cm < 200 && /cm|m/.test(r.gapTxt) && r.stamp !== '懲戒解雇' && +r.best === r.cm && r.shacho === 'stand', JSON.stringify(r)); return r
+})
+await t('黄黒の線を越えても、机と社長に触れていなければ激突しない（机の横を通る）', async () => {
+  const r = await G(p, async () => {
+    const o = window.ob; o.dbg.pause(); o.newGame(); const g = o.game
+    g.aim(0, 0.5); g.launch()
+    g.chair.body.setTranslation({ x: -1.6, y: 0, z: 126.5 }, true); g.chair.body.setLinvel({ x: 0, y: 0, z: 1.8 }, true)
+    let crossed = false
+    for (let i = 0; i < 60 * 12 && g.phase !== 'done' && g.phase !== 'crash'; i++) { g.step(); if (g.frontZ() > 130.1) crossed = true; for (const ev of g.events) o.view.onEvent(ev); g.events.length = 0 }
+    const r = { crossed, reason: g.endReason, phase: g.phase, cm: g.cm(), shacho: g.shacho.state }
+    o.newGame(); o.dbg.pause(false); return r
+  })
+  expect(r.crossed && r.reason === 'stop' && r.cm != null && r.shacho === 'stand', JSON.stringify(r)); return r
+})
+await t('社長の机にそっと触れたら激突（遅くても）', async () => {
+  const r = await G(p, async () => {
+    const o = window.ob; o.dbg.pause(); o.newGame(); const g = o.game
+    g.aim(0, 0.5); g.launch()
+    g.chair.body.setTranslation({ x: 0, y: 0, z: 129.0 }, true); g.chair.body.setLinvel({ x: 0, y: 0, z: 1.5 }, true)
+    for (let i = 0; i < 60 * 8 && g.phase === 'run'; i++) { g.step(); g.events.length = 0 }
+    const r = { phase: g.phase, reason: g.endReason }
+    o.newGame(); o.dbg.pause(false); return r
+  })
+  expect(r.reason === 'crash', JSON.stringify(r)); return r
 })
 await t('20回続けてリトライしても体の数が増えない・エラーなし', async () => {
   const r = await G(p, () => {
     const o = window.ob; o.dbg.pause(); const counts = []
     for (let k = 0; k < 20; k++) {
       o.newGame(); const g = o.game; g.aim((k % 5 - 2) * 0.3, 0.6 + (k % 3) * 0.2); g.launch()
-      for (let i = 0; i < 240; i++) { if (i === 150) g.chair.body.setTranslation({ x: 0, y: 0, z: 64 }, true); g.step(); for (const ev of g.events) o.view.onEvent(ev); g.events.length = 0 }
+      for (let i = 0; i < 240; i++) { if (i === 150) g.chair.body.setTranslation({ x: 0, y: 0, z: 128 }, true); g.step(); for (const ev of g.events) o.view.onEvent(ev); g.events.length = 0 }
       counts.push(o.view.scene.children.length)
     }
     o.newGame(); o.dbg.pause(false)
@@ -246,7 +269,7 @@ for (const [w, h, name] of SIZES) {
     await G(q, () => { const g = window.ob.game; g.aim(0, 1); g.launch() })
     await q.waitForTimeout(2500)
     await q.screenshot({ path: `${ROOT}/shots/fit-${name}-${lang}-run.png` })
-    await G(q, () => { const b = window.ob.game.chair.body; b.setTranslation({ x: 0, y: 0, z: 60 }, true); b.setLinvel({ x: 0, y: 0, z: 8 }, true) })
+    await G(q, () => { const b = window.ob.game.chair.body; b.setTranslation({ x: 0, y: 0, z: 124 }, true); b.setLinvel({ x: 0, y: 0, z: 8 }, true) })
     await q.waitForFunction(() => !document.getElementById('result').hidden, null, { timeout: 60000 }); await q.waitForTimeout(900)
     views.result = await fit(q); await q.screenshot({ path: `${ROOT}/shots/fit-${name}-${lang}-result.png` })
     for (const [v, r] of Object.entries(views)) await t(`一画面に収まる ${name} ${lang} ${w}x${h} ${v}`, async () => { expect(!r.over.length, JSON.stringify(r)) })
@@ -262,7 +285,7 @@ await t('WebKit: スタート→発射→飛び出し→結果まで通る', asy
   await toPlay(wp)
   await G(wp, () => { const g = window.ob.game; g.aim(0.2, 0.9); g.launch() })
   await wp.waitForTimeout(1500)
-  await G(wp, () => { const b = window.ob.game.chair.body; b.setTranslation({ x: 0, y: 0, z: 60 }, true); b.setLinvel({ x: 0, y: 0, z: 8 }, true) })
+  await G(wp, () => { const b = window.ob.game.chair.body; b.setTranslation({ x: 0, y: 0, z: 124 }, true); b.setLinvel({ x: 0, y: 0, z: 8 }, true) })
   await wp.waitForFunction(() => !document.getElementById('result').hidden, null, { timeout: 30000 })
   return await G(wp, () => ({ total: window.ob.game.total, reason: window.ob.game.endReason }))
 })

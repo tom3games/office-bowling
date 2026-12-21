@@ -28,7 +28,7 @@ const D = {
   h3a: touch
     ? { ja: '右下の<b>ブレーキ</b>は<b>1回だけ</b>。押している間だけ足で踏ん張る', en: 'The <b>brake</b> (bottom right) works <b>once</b>. Hold it to dig your heels in', ko: '오른쪽 아래 <b>브레이크</b>는 <b>한 번만</b>. 누르는 동안만 발로 버텨요' }
     : { ja: '<b>スペース</b>でブレーキ。<b>1回だけ</b>。押している間だけ足で踏ん張る', en: '<b>Space</b> to brake. <b>Once only</b>. Hold it to dig your heels in', ko: '<b>스페이스</b>로 브레이크. <b>한 번만</b>. 누르는 동안만 발로 버텨요' },
-  h3b: { ja: '机に当たったら<b>懲戒解雇</b>。止まった所から<b>社長までの距離</b>が記録', en: 'Touch the desk and you’re <b>fired</b>. Score = <b>distance to the CEO</b>', ko: '책상에 닿으면 <b>징계 해고</b>. 멈춘 곳에서 <b>사장님까지의 거리</b>가 기록' },
+  h3b: { ja: '<b>社長か机に触れたら懲戒解雇</b>。止まった所から<b>机までの距離</b>が記録。黄黒の線は目安', en: 'Touch the CEO or the desk and you’re <b>fired</b>. Score = <b>distance to the desk</b>. The tape is just a guide', ko: '<b>사장님이나 책상에 닿으면 징계 해고</b>. 멈춘 곳에서 <b>책상까지의 거리</b>가 기록. 노란 선은 기준일 뿐' },
   cred: { ja: '人物: MakeHuman (CC0)　環境音: Mooeypoo (CC BY-SA 4.0)　ほかの音: CC0', en: 'Characters: MakeHuman (CC0) / Office ambience: Mooeypoo (CC BY-SA 4.0) / Other sounds: CC0', ko: '인물: MakeHuman (CC0) / 사무실 소리: Mooeypoo (CC BY-SA 4.0) / 기타 소리: CC0' },
   pull: touch
     ? { ja: '下に引いて離す', en: 'Pull down, let go', ko: '아래로 당겼다 놓기' }

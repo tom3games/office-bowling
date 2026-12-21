@@ -13,7 +13,7 @@ const BOTS = {
   weak: { power: 0.13, dx: 0 },
   random: { power: 0.6, dx: 0, random: true },
   expert: { power: 0.6, dx: 0, plan: true, delay: 0.15, noise: 0.05, margin: 0.45 },
-  late: { power: 0.6, dx: 0, plan: true, delay: 0.5, gain: 1.6, noise: 0.1, margin: 0.6, comp: 0.8, bcomp: 0.5 },
+  late: { power: 0.6, dx: 0, plan: true, delay: 0.5, gain: 1.0, noise: 0.05, margin: 0.6, comp: 0.8, bcomp: 0.5 },
 };
 
 const stopOf = e => e.kind === 'person' ? (STOP[e.role] || STOP.staff) : (STOP[e.kind] ?? 0.5);
@@ -36,7 +36,7 @@ export function runBot(name, opt = {}) {
   const g = createGame();
   let rs = ((opt.seed || 0) * 2654435761 + 12345) >>> 0; const rand = () => { rs = (rs + 0x6D2B79F5) >>> 0; let t = rs; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const power = Math.max(0.13, Math.min(1, b.power + (opt.seed ? (rand() - 0.5) * 0.8 : 0)));
-  const dx = b.dx + (opt.seed ? (rand() - 0.5) * 0.6 : 0);
+  const dx = b.dx + (opt.seed ? (rand() - 0.5) * 0.05 : 0);
   g.aim(dx, power);
   for (let i = 0; i < 30; i++) g.step();
   g.launch();
@@ -65,10 +65,11 @@ export function runBot(name, opt = {}) {
         const need = h * errK - vAllow;
         // 狙う物を選ぶ（届く範囲で、止める力が要る分に一番近い物）
         let best = null, bs = 1e9;
-        if (need > 0.25) {
+        if (false) best = tgt; // 狙った物に当たるまで狙いを変えない
+        else if (need > 0.25) {
           const all = targets(g);
           for (const c of all) {
-            const dz = c.z - f.z; if (dz < 1.2 || dz > 16) continue;
+            const dz = c.z - f.z; if (dz < 1.2 || dz > 48 || c.z < ROOM_Z - 44) continue; // 手前は全部よけて、奥の重い物で落とす
             // 当たるとその先の物にも続けて当たる（机の島など）。まとめた止める力で考える
             c.dv = all.filter(o => o === c || (o.z >= c.z - 0.3 && o.z - c.z < 4 && Math.abs(o.x - c.x) < o.r + 0.7)).reduce((s2, o) => s2 + o.dv, 0);
             const t = dz / Math.max(1, h) - 0.2; const reach = 0.5 * 6 * Math.max(0, t) * Math.max(0, t) + 0.5;
@@ -90,18 +91,18 @@ export function runBot(name, opt = {}) {
         let want;
         if (tgt) want = Math.atan2(tgt.x - f.x, tgt.z - f.z);
         else {
-          // 当てない: 通り道の物をよけつつ、社長室の入口（真ん中）へ
-          const nearRoom = f.z > ROOM_Z - 16;
-          let xt = nearRoom ? 0 : f.x, zt = Math.max(2, Math.min(8, LINE_Z - f.z));
-          const ts = targets(g).filter(c => c.z - f.z > 0.2 && c.z - f.z < 12).sort((p, q) => p.z - q.z);
-          for (const c of ts) {
-            const dz = c.z - f.z, px = f.x + Math.tan(head) * dz, clr = c.r + 0.6;
-            if (Math.abs(c.x - px) < clr || Math.abs(c.x - (f.x + (xt - f.x) * Math.min(1, dz / zt))) < clr) {
-              const cand = [c.x - clr - 0.15, c.x + clr + 0.15].filter(x => Math.abs(x) < 7.2 && !(c.z > ROOM_Z - 2 && Math.abs(x) > ROOM_HW - 0.5) && !ts.some(o => o !== c && Math.abs(o.z - c.z) < 2.5 && Math.abs(o.x - x) < o.r + 0.6));
-              cand.sort((p2, q2) => Math.abs(p2 - (nearRoom ? 0 : px)) - Math.abs(q2 - (nearRoom ? 0 : px)));
-              if (cand.length) { xt = cand[0]; zt = Math.max(1.2, dz); }
-              break;
+          // 当てない: 前方の物を避けられる一番空いた筋を選ぶ（社長室の手前では真ん中へ）
+          const nearRoom = f.z > ROOM_Z - 14, zt = 10;
+          const ts = targets(g).filter(c => c.z - f.z > 0.2 && c.z - f.z < 14);
+          const lim = f.z > ROOM_Z - 6 ? ROOM_HW - 0.8 : 6.6;
+          let xt = f.x, bc = 1e9;
+          for (let xc = -lim; xc <= lim + 1e-6; xc += 0.2) {
+            let cost = Math.abs(xc - f.x) * 0.08 + (nearRoom ? Math.abs(xc) * 0.5 : 0);
+            for (const c of ts) {
+              const dz = c.z - f.z, xl = f.x + (xc - f.x) * Math.min(1, dz / zt), clr = c.r + 0.62;
+              const dd = Math.abs(c.x - xl); if (dd < clr) cost += 6 + (clr - dd) * 4;
             }
+            if (cost < bc) { bc = cost; xt = xc; }
           }
           want = Math.atan2(xt - f.x, zt);
         }

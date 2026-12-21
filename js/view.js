@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { PARTS, NPART, S } from './skel.js';
-import { CHUNK, HALF_W, LINE_Z, ROOM_HW } from './course.js?v=2';
+import { CHUNK, HALF_W, LINE_Z, ROOM_HW } from './course.js?v=4';
 import { initMaterials, buildProp, officeChair, cityTexture } from './models.js?v=2';
 
 const CEIL = 2.8;
@@ -347,9 +347,10 @@ export function createView(canvas, game, assets, opt = {}) {
       // 止まった: 斜め後ろの上から、主人公・距離の線・社長が一度に入るように
       const span = Math.max(0.3, LINE_Z - f.z), sx = f.x > 0.3 ? -1 : 1;
       // 結果の紙が下に重なるので、見せたい物は画面の上半分に来るよう下を向けて撮る
-      want = new THREE.Vector3(f.x + sx * (1.2 + span * 0.25), 2.6, f.z - 2.2 - span * 0.35);
+      const past = f.z > LINE_Z - 0.3 ? 1 : 0; // 線を越えて机の横で止まった時は引いて撮る
+      want = new THREE.Vector3(f.x + sx * (1.2 + span * 0.25 + past * 1.0), 2.6 + past * 1.0, f.z - 2.2 - span * 0.35 - past * 2.6);
       look = new THREE.Vector3(f.x * 0.4, -1.1, (f.z + LINE_Z) / 2 - 0.6); fov = 62;
-    } else if (ended) {
+    } else if (ended && (game.endReason === 'crash' || game.phase === 'crash')) {
       // 激突: 斜め後ろの高い所から机と社長
       const bz = Math.max(f.z, LINE_Z - 1);
       want = new THREE.Vector3(f.x * 0.5 - 2.0, 2.55, bz - 4.8); look = new THREE.Vector3(0, 0.7, bz + 1.2); fov = 58;
